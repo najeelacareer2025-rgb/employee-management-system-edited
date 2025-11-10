@@ -1,0 +1,380 @@
+import sqlite3
+conn= sqlite3.connect('employeesdetails.db')
+conn.execute("PRAGMA foreign_keys=ON")
+c=conn.cursor()
+
+# create table for employees details
+def employeesdetails():
+    name=input("Enter employee name: ")
+    age=int(input("Enter  age: "))
+    mail_id=input("Enter mail ID: ")
+    phone=input("Enter phone number: ")
+    department=input("Enter department: ")
+    salary=int(input("Enter salary: "))
+
+    c.execute('''
+            CREATE TABLE IF NOT EXISTS employeesdetails
+            (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT,
+                age INTEGER,
+                mail_id TEXT,
+                phone TEXT,
+                department TEXT,
+                salary INTEGER);
+    ''')
+    c.execute('''
+            INSERT INTO employeesdetails (name, age, mail_id, phone, department, salary)
+            VALUES (?, ?, ?, ?, ?, ?)
+    
+    ''', (name, age, mail_id, phone, department, salary))
+    conn.commit()
+
+# create table for attendance
+def attendance():
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS attendance
+        (
+         ID INTEGER PRIMARY KEY AUTOINCREMENT,
+         employee_id INTEGER ,
+         month TEXT,
+         present INTEGER,
+         absent INTEGER,
+         coff INTEGER,
+         leave_balance INTEGER,
+         FOREIGN KEY(employee_id) REFERENCES employeesdetails (id) ON DELETE CASCADE);
+    """)
+# insert attendance details
+def add_attendance():
+
+    try:
+        id = int(input("Enter employee ID: "))
+        c.execute("SELECT id FROM employeesdetails WHERE id = ?", (id,))
+        result = c.fetchone()
+        if result is None:
+            print("No employee found with that ID. Cannot add attendance.")
+            return
+
+        m=input("Enter month: ")
+        p=int(input("enter no.of present: "))
+        a=int(input("enter no.of absent: "))
+        l=int(input("enter no.of coff: "))
+        lb=int(input("enter no.of leave_balance: "))
+
+
+        c.execute ("""
+            INSERT INTO attendance (employee_id,month, present, absent, coff, leave_balance)
+            VALUES (?, ?, ?, ?, ? , ?);
+    
+        """,(id,m,p,a,l,lb))
+        conn.commit()
+        print("Attendance added successfully.")
+    except Exception as e:
+        print("Error occurred while adding attendance:", e)
+
+# create table for login credentials
+def registration():
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS loginadmin (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE,
+            password TEXT,
+            role TEXT CHECK(role IN ('employee', 'admin')) NOT NULL
+        );
+    """)
+    conn.commit()
+def add_user():
+    u=input("enter your username:")
+    p1=input("enter your password:")
+    p2=input("confirm your password:")
+    r=input("enter your role:")
+    if p1==p2:
+        try:
+            c.execute("""
+            INSERT INTO loginadmin (username, password, role) VALUES (?, ?, ?);
+            """,(u,p2,r))
+            conn.commit()
+            print("User added successfully.")
+        except sqlite3.IntegrityError:
+            print("Username already taken.")
+
+    else:
+        print("passwords do not match")
+conn.commit()
+
+# function for view employees details
+def view_employeedetails():
+    employee_id = int(input("Enter employee ID: "))
+    c.execute("SELECT * FROM employeesdetails WHERE id = ?", (employee_id,))
+    result = c.fetchone()
+
+    if result:
+        print("Employee Details:")
+        print("ID:", result[0])
+        print("Name:", result[1])
+        print("age:", result[2])
+        print("mail id:", result[3])
+        print("phone:", result[4])
+        print("department:", result[5])
+        print("salary:", result[6])
+
+    else:
+        print("No employee found with that ID.")
+
+# function for view attendance details
+def view_attendance():
+    employee_id = int(input("Enter employee ID: "))
+    c.execute("SELECT month FROM attendance WHERE employee_id = ?", (employee_id,))
+    months = c.fetchall()
+    if not months:
+        print("No attendance records found for this employee.")
+        return
+
+    print("Available months:")
+    for m in months:
+        print("-", m[0])
+
+    month = input("Enter the month of attendance to view: ").strip().lower()
+
+    c.execute("""
+            SELECT e.name,a.month, a.present, a.absent, a.coff, a.leave_balance FROM attendance a
+            JOIN employeesdetails e ON a.employee_id =e.id 
+            WHERE a.employee_id = ? and a.month = ?
+    """,(employee_id,month))
+    result = c.fetchone()
+    if result:
+        print("Attendance:")
+        print("employee name:", result[0])
+        print("month:", result[1])
+        print("present:", result[2])
+        print("absent:", result[3])
+        print("coff:", result[4])
+        print("leave_balance:", result[5])
+    else:
+        print("No attendance found with that ID.")
+    conn.commit()
+
+# function for update employee details
+def update_employee():
+    employee_id = input("Enter employee ID: ")
+    c.execute("SELECT name FROM employeesdetails WHERE id = ?", (employee_id,))
+    result = c.fetchone()
+    if result:
+        confirm = input(f"Are you sure you want to update employee '{result[0]}'? (yes/no): ")
+        if confirm == "yes":
+            print("what you want to change?")
+            print("1= name")
+            print("2= age")
+            print("3= phone")
+            print("4= department")
+            print("5= salary")
+            choice = int(input("Enter your choice: "))
+            if choice == 1:
+                new_name = input("Enter new name: ")
+                c.execute("UPDATE employeesdetails SET name = ? WHERE id = ?", (new_name, employee_id))
+            elif choice == 2:
+                new_age = int(input("Enter new age: "))
+                c.execute("UPDATE employeesdetails SET age = ? WHERE id = ?", (new_age, employee_id))
+            elif choice == 3:
+                new_phone = int(input("Enter new phone: "))
+                c.execute("UPDATE employeesdetails SET phone = ? WHERE id = ?", (new_phone, employee_id))
+            elif choice == 4:
+                new_department = input("Enter new department: ")
+                c.execute("UPDATE employeesdetails SET department = ? WHERE id = ?", (new_department, employee_id))
+            elif choice == 5:
+                new_salary = int(input("Enter new salary: "))
+                c.execute("UPDATE employeesdetails SET salary = ? WHERE id = ?", (new_salary, employee_id))
+            else:
+                print("Invalid choice.")
+            print("Employee details updated successfully.")
+        else:
+            print("aborted")
+
+
+    conn.commit()
+
+# function for update attendance details
+def update_attendance():
+    employee_id = int(input("Enter employee ID: "))
+    c.execute("SELECT name FROM employeesdetails WHERE id = ?", (employee_id,))
+    result = c.fetchone()
+    if result:
+        confirm = input(f"Are you sure you want to update attendance of '{result[0]}'? (yes/no): ")
+        if confirm == "yes":
+            c.execute("SELECT month FROM attendance WHERE employee_id = ?", (employee_id,))
+            months = c.fetchall()
+
+            if not months:
+                print("No attendance records found for this employee.")
+                return
+
+            print("Available months for update:")
+            for m in months:
+                print("-", m[0])
+
+            month = input("Enter the month of attendance to update: ").strip().lower()
+
+            print("What do you want to change?")
+            print("1 = Month")
+            print("2 = Present")
+            print("3 = Absent")
+            print("4 = Coff")
+            print("5 = Leave Balance")
+            choice = int(input("Enter your choice: "))
+
+            if choice == 1:
+                new_month = input("Enter new month: ")
+                c.execute("UPDATE attendance SET month = ? WHERE employee_id = ? AND month = ?", (new_month, employee_id, month))
+            elif choice == 2:
+                new_present = int(input("Enter new present days: "))
+                c.execute("UPDATE attendance SET present = ? WHERE employee_id = ? AND month = ?", (new_present, employee_id, month))
+            elif choice == 3:
+                new_absent = int(input("Enter new absent days: "))
+                c.execute("UPDATE attendance SET absent = ? WHERE employee_id = ? AND month = ?", (new_absent, employee_id, month))
+            elif choice == 4:
+                new_coff = int(input("Enter new compensatory offs: "))
+                c.execute("UPDATE attendance SET coff = ? WHERE employee_id = ? AND month = ?", (new_coff, employee_id, month))
+            elif choice == 5:
+                new_leave_balance = int(input("Enter new leave balance: "))
+                c.execute("UPDATE attendance SET leave_balance = ? WHERE employee_id = ? AND month = ?", (new_leave_balance, employee_id, month))
+            else:
+                print("Invalid choice.")
+                return
+            print("Attendance updated successfully.")
+        else:
+            print("aborted")
+
+    conn.commit()
+
+
+# function for delete employee details
+def delete_employee():
+    employee_id = input("Enter employee ID you want to delete: ")
+    c.execute("SELECT name FROM employeesdetails WHERE id = ?", (employee_id,))
+    result = c.fetchone()
+    if result:
+        confirm = input(f"Are you sure you want to delete employee '{result[0]}'? (yes/no): ")
+        if confirm == "yes":
+            c.execute("DELETE FROM employeesdetails WHERE id = ?", (employee_id,))
+            conn.commit()
+            print("Employee deleted successfully.")
+        else:
+            print("Aborted.")
+    else:
+        print("Employee not found.")
+# function for delete attendance details
+def delete_attendance():
+    employee_id = input("Enter employee ID you want to delete attendance for: ")
+
+    # Show available months for this employee
+    c.execute("SELECT month FROM attendance WHERE employee_id = ?", (employee_id,))
+    months = c.fetchall()
+
+    if not months:
+        print("No attendance records found for this employee.")
+        return
+
+    print("Available months for deletion:")
+    for m in months:
+        print("-", m[0])
+
+    month = input("Enter the month of attendance to delete: ")
+
+    # Confirm deletion with employee name
+    c.execute("""
+        SELECT a.employee_id, e.name, a.month
+        FROM attendance a
+        JOIN employeesdetails e ON a.employee_id = e.id
+        WHERE a.employee_id = ? AND a.month = ?
+    """, (employee_id,month))
+
+    result = c.fetchone()
+
+    if result:
+        emp_id, emp_name, month = result
+        confirm = input(f"Are you sure you want to delete attendance for '{emp_name}' (ID: {emp_id}) for month '{month}'? (yes/no): ")
+        if confirm.lower() == "yes":
+            c.execute("DELETE FROM attendance WHERE employee_id = ? AND month = ?", (employee_id, month))
+            conn.commit()
+            print("Attendance deleted successfully.")
+        else:
+            print("Aborted.")
+    else:
+        print("No attendance record found for that employee and month.")
+
+# start the program from user point of view
+def start():
+    u=input("Enter your username: ")
+    p=input("Enter your password: ")
+
+
+    c.execute("SELECT role FROM loginadmin WHERE username = ? AND password = ?", (u, p))
+    result = c.fetchone()
+
+    if result:
+        role = result[0]
+        if role == "employee":
+            print("WELCOME",u)
+            while True:
+                    print("1=view employee details")
+                    print("2=view attendance")
+                    print("3=logout")
+                    x=int(input("Enter your choice: "))
+                    if x == 1:
+                        view_employeedetails()
+                    elif x == 2:
+                        view_attendance()
+                    elif x == 3:
+                        print("Logging out....")
+                        return
+                    else:
+                        print("Invalid choice.")
+
+        elif role == "admin":
+            print("WELCOME ADMINISTRATOR")
+            while True:
+                print("1=Add employee")
+                print("2=Add attendance")
+                print("3=view employee details")
+                print("4=view attendance")
+                print("5= update employee details")
+                print("6= update attendance")
+                print("7=delete employee details")
+                print("8=delete attendance")
+                print("9=logout")
+                x = int(input("Enter your choice: "))
+                if x == 1:
+                    employeesdetails()
+                    print("Employee details added successfully.")
+                elif x == 2:
+                    add_attendance()
+                elif x == 3:
+                    view_employeedetails()
+                elif x == 4:
+                    view_attendance()
+                elif x == 5:
+                    update_employee()
+                elif x == 6:
+                    update_attendance()
+                elif x == 7:
+                    delete_employee()
+                elif x == 8:
+                    delete_attendance()
+                elif x == 9:
+                    print("Logging out....")
+                    break
+                else:
+                    print("Invalid choice.")
+    else:
+        print("invalid username or password")
+# add_user()
+# employeesdetails()
+# add_attendance()
+# view_employeedetails()
+# view_attendance()
+# update_employee()
+# update_attendance()
+# delete_employee()
+# delete_attendance()
+start()
